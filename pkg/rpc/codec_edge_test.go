@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/rpc"
 	"testing"
+	"time"
 
 	"github.com/roadrunner-server/goridge/v4/pkg/frame"
 	"github.com/stretchr/testify/assert"
@@ -206,6 +207,156 @@ func TestReadJSONBody(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, map[string]int{"value": 1}, out)
+		})
+	}
+}
+
+type metricPayload struct {
+	Name   string   `msgpack:"name"`
+	Value  float64  `msgpack:"value"`
+	Labels []string `msgpack:"labels"`
+}
+
+type unexportedOnly struct {
+	state int //nolint:unused
+}
+
+type durationPayload struct {
+	Timeout time.Duration `json:"timeout"`
+}
+
+const (
+	testMetricName     = "app_requests_total"
+	testMetricLabel    = "ok"
+	emptyJSONObject    = `{}`
+	durationJSONObject = `{"timeout":1500000000}`
+)
+
+func TestReadJSONBody_StructCompatibility(t *testing.T) {
+	tests := []struct {
+		name   string
+		client bool
+		body   string
+		newOut func() any
+		want   any
+	}{
+		{
+			name:   "request lowercase keys",
+			body:   `{"name":"app_requests_total","value":1.5,"labels":["ok"]}`,
+			newOut: func() any { return &metricPayload{} },
+			want:   &metricPayload{Name: testMetricName, Value: 1.5, Labels: []string{testMetricLabel}},
+		},
+		{
+			name:   "response lowercase keys",
+			client: true,
+			body:   `{"name":"app_requests_total","value":1.5,"labels":["ok"]}`,
+			newOut: func() any { return &metricPayload{} },
+			want:   &metricPayload{Name: testMetricName, Value: 1.5, Labels: []string{testMetricLabel}},
+		},
+		{
+			name:   "request pascalcase keys",
+			body:   `{"Name":"app_requests_total","Value":1.5,"Labels":["ok"]}`,
+			newOut: func() any { return &metricPayload{} },
+			want:   &metricPayload{Name: testMetricName, Value: 1.5, Labels: []string{testMetricLabel}},
+		},
+		{
+			name:   "response pascalcase keys",
+			client: true,
+			body:   `{"Name":"app_requests_total","Value":1.5,"Labels":["ok"]}`,
+			newOut: func() any { return &metricPayload{} },
+			want:   &metricPayload{Name: testMetricName, Value: 1.5, Labels: []string{testMetricLabel}},
+		},
+		{
+			name:   "request unexported struct",
+			body:   emptyJSONObject,
+			newOut: func() any { return &unexportedOnly{} },
+			want:   &unexportedOnly{},
+		},
+		{
+			name:   "response unexported struct",
+			client: true,
+			body:   emptyJSONObject,
+			newOut: func() any { return &unexportedOnly{} },
+			want:   &unexportedOnly{},
+		},
+		{
+			name:   "request duration",
+			body:   durationJSONObject,
+			newOut: func() any { return &durationPayload{} },
+			want:   &durationPayload{Timeout: 1500 * time.Millisecond},
+		},
+		{
+			name:   "response duration",
+			client: true,
+			body:   durationJSONObject,
+			newOut: func() any { return &durationPayload{} },
+			want:   &durationPayload{Timeout: 1500 * time.Millisecond},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fr := frame.NewFrame()
+			fr.WriteFlags(fr.Header(), frame.CodecJSON)
+			fr.WriteOptions(fr.HeaderPtr(), 1, 0)
+			fr.WritePayload([]byte(tt.body))
+
+			out := tt.newOut()
+			var err error
+			if tt.client {
+				c := NewClientCodec(nopCloserRWC{new(bytes.Buffer)})
+				c.frame = fr
+				err = c.ReadResponseBody(out)
+			} else {
+				c := NewCodec(nopCloserRWC{new(bytes.Buffer)})
+				c.frame = fr
+				err = c.ReadRequestBody(out)
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, out)
+		})
+	}
+}
+
+func TestWriteJSONResponse_StructCompatibility(t *testing.T) {
+	tests := []struct {
+		name     string
+		body     any
+		wantBody string
+	}{
+		{
+			name:     "unexported struct",
+			body:     &unexportedOnly{},
+			wantBody: emptyJSONObject,
+		},
+		{
+			name:     "duration",
+			body:     &durationPayload{Timeout: 1500 * time.Millisecond},
+			wantBody: durationJSONObject,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := &bytes.Buffer{}
+			c := NewCodec(nopCloserRWC{buf})
+
+			resp := &rpc.Response{
+				ServiceMethod: "Compat.Method",
+				Seq:           1,
+			}
+			c.codec.Store(resp.Seq, frame.CodecJSON)
+
+			err := c.WriteResponse(resp, tt.body)
+			require.NoError(t, err)
+
+			fr := frame.ReadFrame(buf.Bytes())
+			assert.Zero(t, fr.ReadFlags()&frame.ERROR)
+
+			opts := fr.ReadOptions(fr.Header())
+			require.Len(t, opts, 2)
+			require.Equal(t, tt.wantBody, string(fr.Payload()[opts[1]:]))
 		})
 	}
 }

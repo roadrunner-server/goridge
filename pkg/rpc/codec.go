@@ -3,6 +3,7 @@ package rpc
 import (
 	"bytes"
 	"encoding/gob"
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"io"
 	"net/rpc"
@@ -17,6 +18,19 @@ import (
 
 const errOpts = "should be 2 options. SEQ_ID and METHOD_LEN"
 const errMsgpackV4 = "msgpack codec is not supported in v4"
+
+// Keep v1 struct compatibility while retaining v2 duplicate-key rejection.
+var (
+	jsonMarshalOpts = json.JoinOptions(
+		jsonv1.FormatDurationAsNano(true),
+		jsonv1.ReportErrorsWithLegacySemantics(true),
+	)
+	jsonUnmarshalOpts = json.JoinOptions(
+		json.MatchCaseInsensitiveNames(true),
+		jsonv1.FormatDurationAsNano(true),
+		jsonv1.ReportErrorsWithLegacySemantics(true),
+	)
+)
 
 // Codec represent net/rpc bridge over Goridge socket relay.
 type Codec struct {
@@ -166,7 +180,7 @@ func (c *Codec) WriteResponse(r *rpc.Response, body any) error { //nolint:funlen
 		return c.relay.Send(fr)
 
 	case codec.(byte)&frame.CodecJSON != 0:
-		data, err := json.Marshal(body)
+		data, err := json.Marshal(body, jsonMarshalOpts)
 		if err != nil {
 			return c.handleError(r, fr, err.Error())
 		}
@@ -336,7 +350,7 @@ func (c *Codec) ReadRequestBody(out any) error {
 
 		return errors.E(op, errors.Str("message type is not a proto"))
 	case flags&frame.CodecJSON != 0:
-		return json.Unmarshal(payload, out)
+		return json.Unmarshal(payload, out, jsonUnmarshalOpts)
 	case flags&frame.CodecGob != 0:
 		buf := c.get()
 		defer c.put(buf)
