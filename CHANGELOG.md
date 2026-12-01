@@ -122,6 +122,13 @@ v3.1.0 (09.06.2021)
 
 ---
 
+## [4.0.1](https://github.com/roadrunner-server/goridge/compare/v4.0.0...v4.0.1) (2026-12-01)
+
+
+### Miscellaneous Chores
+
+* **release:** prepare v4.0.1 release ([6ea6ce0](https://github.com/roadrunner-server/goridge/commit/6ea6ce00c1742d5a1457379777b5b7092b0af9e8))
+
 ### v3.0.1 (06.02.2021)
 
 - Move relay interface to the pkg folder.
