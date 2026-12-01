@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+## [4.0.2](https://github.com/roadrunner-server/goridge/compare/v4.0.1...v4.0.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **rpc:** restore case-insensitive, duration, and empty-struct JSON compatibility ([#233](https://github.com/roadrunner-server/goridge/issues/233)) ([84750a7](https://github.com/roadrunner-server/goridge/commit/84750a7be4ce378c458a83056baf376ddf90ae48))
+
 ## 4.0.1 (2026-12-01)
 
 ### 🎯 Core
