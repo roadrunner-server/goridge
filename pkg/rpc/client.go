@@ -191,7 +191,7 @@ func (c *ClientCodec) ReadResponseBody(out any) error {
 
 		return errors.E(op, errors.Str("message type is not a proto"))
 	case flags&frame.CodecJSON != 0:
-		return json.Unmarshal(payload, out)
+		return json.Unmarshal(payload, out, jsonUnmarshalOpts)
 	case flags&frame.CodecGob != 0:
 		buf := c.get()
 		defer c.put(buf)
