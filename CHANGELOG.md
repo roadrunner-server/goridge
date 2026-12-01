@@ -1,6 +1,15 @@
 CHANGELOG
 =========
 
+## 4.0.1 (2026-12-01)
+
+### 🎯 Core
+
+- ✨ **JSON v2**: Migrate RPC JSON encoding and decoding to `encoding/json/v2`. The JSON decoder rejects duplicate member names. See [PR #229](https://github.com/roadrunner-server/goridge/pull/229).
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/errors` to `v1.6.0`, `go.yaml.in/yaml/v3` to `v3.0.6`, and the Go toolchain in `go.mod` to `go1.27.4`. See [PR #225](https://github.com/roadrunner-server/goridge/pull/225).
+
+---
+
 v3.4.0 (17.03.2022)
 -------------------
 
@@ -121,13 +130,6 @@ v3.1.0 (09.06.2021)
 - ✏️ Add support for the `PROTOBUF` in the RPC.
 
 ---
-
-## [4.0.1](https://github.com/roadrunner-server/goridge/compare/v4.0.0...v4.0.1) (2026-12-01)
-
-
-### Miscellaneous Chores
-
-* **release:** prepare v4.0.1 release ([6ea6ce0](https://github.com/roadrunner-server/goridge/commit/6ea6ce00c1742d5a1457379777b5b7092b0af9e8))
 
 ### v3.0.1 (06.02.2021)
 
